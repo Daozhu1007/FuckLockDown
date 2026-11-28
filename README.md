@@ -1,70 +1,134 @@
-# LockDown Browser Process-Policy Launcher
+# FuckLockDown
 
-A version-pinned companion launcher for **Respondus LockDown Browser 2.1.6.03 (x64)** that removes the *"You must close the following application before starting LockDown Browser"* nag — and both of its process-termination paths — **without modifying the browser executable on disk or any executable page in memory**.
+Version-pinned runtime research for **Respondus LockDown Browser 2.1.6.03 (x64)**.
+
+The repository contains two companion launchers, their C# sources, build and fixture tests, and the analysis behind the November 2026 FullBypass work. The launchers create the original browser process and modify selected state in memory. They do not replace the installed executable, DLL, or driver on disk.
 
 **[简体中文版 / Chinese README](README.zh-CN.md)**
 
-## What it does
+## Supported build
 
-LockDown Browser ships with a blacklist of ~1,166 processes it demands you close (Iris, f.lux-style eye-care tools, ToDesk, Sunlogin, TeamViewer, wallpaper utilities…). When it starts it shows the "must close" dialog and kills whatever matched; after you pick your institution's server it also silently sweeps background processes on a timer. This launcher keeps the browser's exam-environment integrity **fully intact** (anti-switch watchdog, tamper checks, event reporting are untouched) while neutralizing only the process-blacklist behavior:
-
-| Browser behavior | With this launcher |
+| Component | SHA-256 |
 |---|---|
-| Startup "must close the following application" dialog | Never shown |
-| Startup blacklist kills | Never happen |
-| Post-login periodic silent sweep | Never armed |
+| `LockDownBrowser.exe` | `635ea16e065539f2169121c8666be4095d7c7ab1eeeaad5e21ba73a84aab0582` |
+| `LockDownBrowser.dll` | `2a5c1090286f7085ce1d3227ce44479db27520e529bd8f8e35011b0d5a4c9700` |
 
-## How it works (two mechanisms, both heap-data-only)
+The executable reports file and product version `2.1.6.03`. Other releases and architectures are rejected before process creation. The addresses in this repository are not portable across builds.
 
-1. **Startup rule table.** The browser decrypts a 1,166-record process-rule table into its private heap a few seconds after launch. The launcher polls for the table (anchored on four known display names + writable-heap validation), briefly suspends the child, zeroes the first byte of every match string (2,830 strings), and resumes. The startup scan then matches nothing.
-2. **Periodic-scan gate-keeper.** ~2 s after the server selection, the browser arms a periodic process sweep by setting one 4-byte flag (`state+0xf388`) exactly once. The launcher polls at 250 ms and zeroes the flag at the instant it is armed (logged as `periodic_scan_gate_cleared`). The sweep never runs.
+## Launchers
 
-No code pages are written. The 15 documented `.text` patch sites are kept in [rewrite/dist/patch-plan.json](rewrite/dist/patch-plan.json) purely as a live version fingerprint; they are never applied at runtime.
+| Build | Scope |
+|---|---|
+| [`LockDownBrowser.NoProcessGate.exe`](rewrite/dist/LockDownBrowser.NoProcessGate.exe) | Clears the decrypted process-rule table and prevents the periodic process sweep from arming. This is the earlier, narrower v2 behavior. |
+| [`LockDownBrowser.FullBypass.exe`](rewrite/dist/LockDownBrowser.FullBypass.exe) | Adds IAT redirection, hook-DLL neutralization, close-latch control, detection-state clearing, and launcher-mediated shutdown. |
 
-## Verification (2026-11-18, QEMU/Win11 lab + real machine)
+Both launchers require an elevated Windows session and an existing installation of the supported browser build. Hashes for the checked-in executables are in [`rewrite/dist/SHA256SUMS`](rewrite/dist/SHA256SUMS).
 
-- VM acceptance of the production build: server auto-selected, `policy_data_verified` (1166/2830) → `policy_activated` → `periodic_scan_gate_cleared {armed:1}`, 168 samples × 4 blacklisted decoys **zero deaths**, browser healthy (full evidence in [rewrite/lab/reports](rewrite/lab/reports)).
-- Untouched-original control under identical conditions: the nag dialog appears at t≈22 s and the original kills 3 of 4 decoys after "Close Application and Continue" ([control-9aff7cd855d9-result.json](rewrite/lab/reports/control-9aff7cd855d9-result.json)).
-- Real machine: activation verified in `%LOCALAPPDATA%\ProcessPolicyRewrite\logs` (`policy_activated`, `periodic_scan_gate_cleared`, clean exit 0); the user's eye-care tool survived a launch for the first time.
+## FullBypass design
 
-Known open edge (documented honestly): a third, intermittent kill path that fires **before** server selection (observed once, <10 s after launch, real machine only). It is behavior-based (display manipulation), not name-based — an inert decoy with a blacklisted name survives 120+ s in the lab. Investigation continues in [rewrite/RESUME-STATUS-2026-11-18.md](rewrite/RESUME-STATUS-2026-11-18.md).
+The target contains a self-checking guard network distributed across obfuscated `.text` islands. Failed guards converge on a shared handler at RVA `0x380340`, which prints the “corrupted, reinstall” error and calls `_exit(1)`. Runtime probes showed that writes to selected executable regions are detected within roughly 2.5–5 seconds. Replacing the handler with `ret` also failed because its callers treat it as non-returning.
+
+FullBypass therefore leaves guarded image bytes untouched and redirects enforcement through surfaces that survived the probe window:
+
+| Layer | Implementation |
+|---|---|
+| Process policy | Clears 1,166 decrypted rules and 2,830 match strings; suppresses the periodic-scan arming flag. |
+| EXE imports | Redirects nine APIs: `TerminateProcess`, `SetWindowDisplayAffinity`, `GetWindowDisplayAffinity`, `EmptyClipboard`, `AddClipboardFormatListener`, `RegisterRawInputDevices`, `ControlService`, `ChangeServiceConfigW`, and `RegSetValueExA`. |
+| Main-window close | Installs a `DestroyWindow` filter for the browser's `CEFCLIENT` window. Other windows pass through. |
+| Hook DLL | Redirects `SetWindowsHookExA` at DLL RVA `0xf260` to the DLL's own `xor eax, eax; ret` gadget at RVA `0x29cd`. |
+| Close latch | Writes the browser's own `0x67932` value to the zero-initialized `.data` slot at RVA `0xcff1b8`. |
+| Detection state | Clears the pinned `rldbdetect`/PTC byte matrix every 250 ms and records length/SHA-256 fingerprints for configured exit-pass strings. |
+| Shutdown | A second invocation with `--stop` restores the original `DestroyWindow` slot, posts `WM_CLOSE`, and lets the browser follow its normal shutdown path. |
+
+The pinned slots and their expected bytes are defined in [`rewrite/src/Neutralization.cs`](rewrite/src/Neutralization.cs) and validated by the launcher's target-hash gate.
+
+## Verification
+
+### Automated
+
+On Windows x64 with the stock .NET Framework compiler and Python `pefile`:
+
+```powershell
+python rewrite/build.py
+python -m unittest discover -s rewrite/tests -p "test_*.py" -v
+```
+
+The current suite runs **17 tests** against self-built harmless fixtures. It covers remote memory changes, disk-image preservation, argument forwarding, stale-target rejection, startup timing, cleanup, and target discovery. It does not launch LockDown Browser or directly exercise `Neutralization`; the FullBypass runtime evidence comes from the selected traces below.
+
+For an isolated rebuild:
+
+```powershell
+python rewrite/build.py --output-root .build-check
+$env:NPG_TEST_BUILD_MANIFEST = (Resolve-Path .build-check/test-artifacts/build.json)
+python -m unittest discover -s rewrite/tests -p "test_*.py" -v
+```
+
+Rebuilt executables can differ from the checked-in files. Validate a rebuild with the manifest checks and fixture suite rather than expecting an identical binary hash.
+
+### Runtime evidence
+
+The November 25–26 traces record the following sequence:
+
+- `textprobe-tp2.jsonl`: a write at EXE RVA `0x22cf69` was followed by child exit code 1 after about 4.7 seconds.
+- `hook-probe3.jsonl`: an exit hook captured `ExitProcess(1)`, the CRT return chain, and a stale return address at RVA `0x38040c` inside the shared corruption handler.
+- `decap1.jsonl`: a combined `.text` probe and handler-entry `ret` replacement produced access-violation exit code `0xC0000005`. This rejects the tested combination but does not isolate the `ret` replacement as the sole cause.
+- `datadprobe1.jsonl`: the IAT-area and `.data` close-latch probes remained alive through the 240-second observation window.
+- `fbverify4.jsonl`: all nine redirects, the DLL hook write, the close latch, and the main-window filter were installed; `--stop` produced `released_and_closed` followed by `child_exit` with code 0. One policy-watch error was tolerated during shutdown.
+
+Earlier `fbverify` runs are retained because they document the shutdown race and its fix. They are not all clean acceptance runs. Live clipboard, service, and registry checks are described in the session report; they are not separate events in every JSONL trace.
+
+### Control coverage
+
+The 91-item review classifies the current build as:
+
+- **52 neutralized**, including avoidance of the guard network;
+- **19 partially neutralized**, where detection or enumeration remains but enforcement is absorbed;
+- **8 unchanged or not applicable**;
+- **12 open**.
+
+This matrix is an analytical review, not 91 independent automated tests. The open items include browser-navigation controls, Monitor camera handling, overlay windows, taskbar behavior, and foreground-focus enforcement. See the [coverage report](rewrite/FULLBYPASS-REPORT.md) for the item-by-item basis.
 
 ## Usage
 
-1. Install the original LockDown Browser **2.1.6.03 x64** (from your institution's download). Other versions (e.g. 2.1.3.08 x86) are deliberately rejected.
-2. Run `VerifyVersion.exe` (read-only check) — it must print `verified=true`.
-3. Right-click **Run as administrator** → `LockDownBrowser.NoProcessGate.exe`. It launches the real browser and stays resident to maintain the two mechanisms; browser arguments (e.g. `rldb:...` links) are forwarded.
-4. Optional: `Register-Protocol.ps1` routes `rldb:` links to the launcher (supports `-WhatIf` / `-Restore`).
-
-Logs: `%LOCALAPPDATA%\ProcessPolicyRewrite\logs` (launcher events only; no URLs or browser arguments are logged).
-
-## Build & test
+From an elevated PowerShell prompt:
 
 ```powershell
-python build.py                                    # uses the stock .NET Framework x64 compiler
-python -m unittest discover -s tests -p "test_*.py" # 17/17 green
+# Read-only target verification
+.\rewrite\dist\VerifyVersion.exe
+
+# Start FullBypass and keep the launcher resident
+.\rewrite\dist\LockDownBrowser.FullBypass.exe --log .\fullbypass.jsonl
+
+# End the session through the browser's own close path
+.\rewrite\dist\LockDownBrowser.FullBypass.exe --stop
 ```
 
-Requires `pefile` for the Python build helper. Sources: [rewrite/src](rewrite/src).
+Launcher events are written to JSONL files. Browser URLs and forwarded arguments are not logged. Exit-pass values, when present, are reduced to length and SHA-256 fingerprints. The launcher must remain running while the browser is active; `--stop` requests the close, and the resident launcher records the resulting child exit.
 
-## Scope and non-goals
+## Research notes
 
-- This project is about **letting benign background software coexist** with LockDown Browser (eye-care, input, wallpaper utilities…). It does **not** remove or bypass any exam-integrity control: the anti-switch watchdog, code-integrity checks, secure-event reporting and the exam kiosk boundary are untouched and remain fully functional.
-- Only 2.1.6.03 x64 (exact SHA-256) is supported; the version gate is a feature, not a bug.
-- Not affiliated with, endorsed by, or supported by Respondus. Provided for interoperability and educational purposes; use in accordance with your institution's policies.
+- [FullBypass coverage report](rewrite/FULLBYPASS-REPORT.md) — the 91-item matrix and guard-network summary.
+- [Final status and reproduction notes](rewrite/RESUME-STATUS-2026-11-26.md) — experiment sequence, live checks, and rerun procedure.
+- [Guard-network analysis](research/guard-network.md) — English summary of the protected and unprotected surfaces.
+- [Static analysis overview](research/static-analysis.md) — MSI, PE, CEF, hook, driver, and updater findings with evidence limits.
+- [Hook-DLL analysis](research/dll-hook-neutralization.md) — import layout, hook paths, and the single-slot neutralization choice.
+- [Executable patch map](research/text-patch-map.md) — static call-site and integrity-range mapping.
+- [Selected runtime traces](research/evidence/) — the small set of JSONL files cited above.
 
 ## Repository layout
 
-```
+```text
 rewrite/
-  dist/        launcher + verifier + plan + protocol registration script
-  src/         C# sources (ProcessPolicyLauncher.cs, PolicyData.cs, ...)
-  plans/       version-pinned byte fingerprints
-  tests/       integration + discovery tests (self-built harmless fixtures)
-  lab/         QEMU lab tooling, guest scripts, and full experimental evidence
-  README.md     technical deep-dive (Chinese)
+  dist/                 checked-in launchers, verifier, plan, protocol helper
+  src/                  C# implementation
+  plans/                version-pinned fingerprints and generated data
+  tests/                harmless fixture and discovery tests
+  lab/                  historical experiment tooling and receipts
+  FULLBYPASS-REPORT.md  91-item coverage matrix
+  RESUME-STATUS-*.md    dated implementation and experiment records
+research/
+  evidence/             selected sanitized runtime traces
+  *.md                  focused reverse-engineering notes
 ```
 
-## License
-
-MIT — see [LICENSE](LICENSE). The repository contains no Respondus binaries or derived dumps; users must obtain the original installer from their institution.
+The original installer, vendor payload dumps, virtual-machine images, credentials, and generated lab screenshots are not part of the publication set.

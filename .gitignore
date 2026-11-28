@@ -40,3 +40,14 @@ rewrite/lab/server.log
 
 # local archive of the installer (do not publish)
 LockDownBrowser-2-1-6-03-356540564.zip
+
+# transient runtime probes and local-only lab outputs
+rewrite/lab/*.jsonl
+rewrite/lab/*.rsp
+rewrite/lab/*.cmd
+rewrite/lab/*.exe
+rewrite/lab/dsp-browser.txt
+rewrite/lab/analysis/
+rewrite/lab/probe-reg-*.json
+rewrite/lab/reports/reply-*.json
+rewrite/lab/reports/started-*.json

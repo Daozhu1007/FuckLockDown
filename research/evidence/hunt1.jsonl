@@ -1,0 +1,17 @@
+{"sequence": 1, "elapsed_ms": 0, "eventType": "preflight", "data": {"sha256": "635ea16e065539f2169121c8666be4095d7c7ab1eeeaad5e21ba73a84aab0582", "patchCount": 15, "neutreCount": 0, "status": "version-pinned process policy rewrite; heap rule-table activation", "checkOnly": false}}
+{"sequence": 2, "elapsed_ms": 26, "eventType": "child_created_suspended", "data": {"pid": "[redacted]"}}
+{"sequence": 3, "elapsed_ms": 27, "eventType": "child_initializing", "data": {"pid": "[redacted]", "activation": "policy-data"}}
+{"sequence": 4, "elapsed_ms": 1271, "eventType": "policy_data_verified", "data": {"rules": 1166, "strings": 2830, "state": "[redacted]", "table": "[redacted]", "executableMemoryChanged": false}}
+{"sequence": 5, "elapsed_ms": 1273, "eventType": "policy_activated", "data": {"pid": "[redacted]", "rules": 1166}}
+{"sequence": 6, "elapsed_ms": 16598, "eventType": "mirror_hunt_hit", "data": {"needle": "Sticky Keys", "address": "[redacted]", "regionBase": "[redacted]", "regionSize": "0xff000", "regionType": 131072, "protect": "0x4", "inImage": false}}
+{"sequence": 7, "elapsed_ms": 17427, "eventType": "mirror_hunt_hit", "data": {"needle": "text-window@0x22cf60", "address": "[redacted]", "regionBase": "[redacted]", "regionSize": "0xb19000", "regionType": 16777216, "protect": "0x20", "inImage": true}}
+{"sequence": 8, "elapsed_ms": 17450, "eventType": "mirror_hunt_hit", "data": {"needle": "AutoHotkeyGUI", "address": "[redacted]", "regionBase": "[redacted]", "regionSize": "0x1a7000", "regionType": 16777216, "protect": "0x2", "inImage": true}}
+{"sequence": 9, "elapsed_ms": 17452, "eventType": "mirror_hunt_hit", "data": {"needle": "EFRService", "address": "[redacted]", "regionBase": "[redacted]", "regionSize": "0x1a7000", "regionType": 16777216, "protect": "0x2", "inImage": true}}
+{"sequence": 10, "elapsed_ms": 17453, "eventType": "mirror_hunt_hit", "data": {"needle": "XLMAIN", "address": "[redacted]", "regionBase": "[redacted]", "regionSize": "0x1a7000", "regionType": 16777216, "protect": "0x2", "inImage": true}}
+{"sequence": 11, "elapsed_ms": 17454, "eventType": "mirror_hunt_hit", "data": {"needle": "Sticky Keys", "address": "[redacted]", "regionBase": "[redacted]", "regionSize": "0x1a7000", "regionType": 16777216, "protect": "0x2", "inImage": true}}
+{"sequence": 12, "elapsed_ms": 17455, "eventType": "mirror_hunt_hit", "data": {"needle": "Wireless display toolbar", "address": "[redacted]", "regionBase": "[redacted]", "regionSize": "0x1a7000", "regionType": 16777216, "protect": "0x2", "inImage": true}}
+{"sequence": 13, "elapsed_ms": 17456, "eventType": "mirror_hunt_hit", "data": {"needle": "ScriptLogic", "address": "[redacted]", "regionBase": "[redacted]", "regionSize": "0x1a7000", "regionType": 16777216, "protect": "0x2", "inImage": true}}
+{"sequence": 14, "elapsed_ms": 21239, "eventType": "mirror_hunt_done", "data": {"hits": 8, "needles": 7}}
+{"sequence": 15, "elapsed_ms": 21240, "eventType": "mirror_hunt_terminated_child", "data": {"stopped": true}}
+{"sequence": 16, "elapsed_ms": 21901, "eventType": "failed_child_cleanup", "data": {"pid": "[redacted]", "stopped": false, "wait": 0, "error": 5}}
+{"sequence": 17, "elapsed_ms": 21902, "eventType": "error", "data": {"message": "InvalidOperationException: Cannot pause browser for policy activation (NTSTATUS 0xc000010a)"}}

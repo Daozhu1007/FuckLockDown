@@ -1,70 +1,132 @@
-# LockDown Browser 进程策略启动器
+# FuckLockDown
 
-**Respondus LockDown Browser 2.1.6.03（x64）** 的版本锁定伴随启动器：删除 *"You must close the following application before starting LockDown Browser"*（必须先关闭以下程序）提醒及其两条击杀路径——**不改动磁盘上的浏览器，也不写任何可执行内存页**。
+针对 **Respondus LockDown Browser 2.1.6.03（x64）** 的版本锁定运行期研究仓库。
+
+仓库包含两个伴随启动器、C# 源码、构建与夹具测试，以及 2026 年 11 月 FullBypass 工作的分析记录。启动器创建原版浏览器进程，并有选择地修改内存状态；不会替换磁盘上已安装的 EXE、DLL 或驱动。
 
 **[English README](README.md)**
 
-## 它做什么
+## 支持的构建
 
-LockDown Browser 内置约 1,166 条进程黑名单（Iris 等护眼软件、ToDesk、向日葵、TeamViewer、壁纸工具……）：启动时弹"必须关闭"框并击杀命中进程；选完学校服务器后还会按定时器**无声清扫**后台进程。本启动器**完整保留**浏览器的考试环境完整性（反切换看门狗、防篡改自检、事件上报一概不动），只中和进程黑名单行为：
-
-| 浏览器行为 | 用本启动器 |
+| 组件 | SHA-256 |
 |---|---|
-| 启动"必须关闭以下程序"弹框 | 永不出现 |
-| 启动黑名单击杀 | 永不发生 |
-| 选服后的周期静默清扫 | 永不武装 |
+| `LockDownBrowser.exe` | `635ea16e065539f2169121c8666be4095d7c7ab1eeeaad5e21ba73a84aab0582` |
+| `LockDownBrowser.dll` | `2a5c1090286f7085ce1d3227ce44479db27520e529bd8f8e35011b0d5a4c9700` |
 
-## 原理（两处机制，全部只写私有堆数据）
+EXE 的文件版本与产品版本均为 `2.1.6.03`。其他版本或架构会在创建进程前被拒绝。仓库中的地址不能跨构建复用。
 
-1. **启动规则表**：浏览器启动数秒后在私有堆解密出 1,166 条规则的进程表。启动器轮询定位该表（四个已知显示名锚定 + 可写堆区校验），短暂挂起子进程，把全部 2,830 个匹配串清零后恢复——启动扫描从此匹配不到任何东西。
-2. **周期扫描门卫**：选完服务器约 2 秒后，浏览器通过置位一个 4 字节标志（`state+0xf388`）一次性武装周期清扫。启动器以 250ms 轮询，在武装当刻将其清零（日志记录 `periodic_scan_gate_cleared`），清扫永不运行。
+## 启动器
 
-不写任何代码页。[rewrite/dist/patch-plan.json](rewrite/dist/patch-plan.json) 中保留的 15 处 `.text` 补丁字节仅作活体版本指纹，运行时从不写入。
+| 构建 | 范围 |
+|---|---|
+| [`LockDownBrowser.NoProcessGate.exe`](rewrite/dist/LockDownBrowser.NoProcessGate.exe) | 清空解密后的进程规则表，并阻止周期进程扫描武装。这是较早的 v2 行为。 |
+| [`LockDownBrowser.FullBypass.exe`](rewrite/dist/LockDownBrowser.FullBypass.exe) | 在 v2 基础上增加 IAT 重定向、Hook DLL 中和、关闭闩、检测状态清零和启动器中介退出。 |
 
-## 验证（2026-11-18，QEMU/Win11 实验室 + 真机）
+两个启动器都需要管理员权限，以及已安装的受支持浏览器版本。已提交 EXE 的哈希见 [`rewrite/dist/SHA256SUMS`](rewrite/dist/SHA256SUMS)。
 
-- 生产构建 VM 验收：自动选服 → `policy_data_verified`(1166/2830) → `policy_activated` → `periodic_scan_gate_cleared{armed:1}`，168 个采样 × 4 个黑名单诱饵**零死亡**，浏览器全程健康（全部证据在 [rewrite/lab/reports](rewrite/lab/reports)）。
-- 同条件未改写原版对照：t≈22s 弹出关闭框、点击 Continue 后杀死 4 个诱饵中的 3 个（[control-9aff7cd855d9-result.json](rewrite/lab/reports/control-9aff7cd855d9-result.json)）。
-- 真机：`%LOCALAPPDATA%\ProcessPolicyRewrite\logs` 可见 `policy_activated`、`periodic_scan_gate_cleared`、干净退出码 0；用户的护眼软件首次在 LockDown 启动后存活。
+## FullBypass 原理
 
-已知开放边界（如实记录）：存在第三条**间歇性**击杀路径，发生在选服之前（真机观察到一次，启动后 <10 秒）。它按**行为**（显示操纵）而非名字触发——惰性同名诱饵在实验室 120+ 秒存活。调查进行中，见 [rewrite/RESUME-STATUS-2026-11-18.md](rewrite/RESUME-STATUS-2026-11-18.md)。
+目标包含分布在混淆 `.text` 岛中的自校验守卫网络。失败守卫汇入 RVA `0x380340` 的共享处理器，输出“损坏，请重装”错误并调用 `_exit(1)`。运行期探针显示，选中的可执行区域写入会在约 2.5–5 秒内被检测到。把处理器入口改成 `ret` 的组合实验也以访问违规结束。
+
+FullBypass 不写受守卫字节，而是重定向到探针窗口中未被拒绝的表面：
+
+| 层 | 实现 |
+|---|---|
+| 进程策略 | 清空 1,166 条规则和 2,830 个匹配串，抑制周期扫描武装标志。 |
+| EXE 导入 | 重定向九个 API：进程终止、显示亲和性、剪贴板、Raw Input、注册表和服务 API。 |
+| 主窗关闭 | 为浏览器的 `CEFCLIENT` 窗口安装 `DestroyWindow` 过滤器，其他窗口放行。 |
+| Hook DLL | 将 DLL RVA `0xf260` 的 `SetWindowsHookExA` 槽重定向到 DLL 自身 RVA `0x29cd` 的 `xor eax, eax; ret` gadget。 |
+| 关闭闩 | 向零初始化的 `.data` 槽 RVA `0xcff1b8` 写入原版值 `0x67932`。 |
+| 检测状态 | 每 250ms 清空固定标志矩阵；退出密码只记录长度与 SHA-256 指纹。 |
+| 关闭流程 | 第二次运行 `--stop`，恢复原 `DestroyWindow` 槽并投递 `WM_CLOSE`，让浏览器走自身关闭链。 |
+
+槽位和预期字节见 [`rewrite/src/Neutralization.cs`](rewrite/src/Neutralization.cs)。
+
+## 验证
+
+### 自动测试
+
+在 Windows x64、系统自带 .NET Framework 编译器和 Python `pefile` 环境下：
+
+```powershell
+python rewrite/build.py
+python -m unittest discover -s rewrite/tests -p "test_*.py" -v
+```
+
+当前执行 **17 项测试**，全部使用自建无害夹具，覆盖远程内存修改、磁盘镜像不变、参数转发、过期目标拒绝、启动时序、清理和目标发现。测试不启动 LockDown Browser，也不直接覆盖 `Neutralization`。
+
+隔离重建：
+
+```powershell
+python rewrite/build.py --output-root .build-check
+$env:NPG_TEST_BUILD_MANIFEST = (Resolve-Path .build-check/test-artifacts/build.json)
+python -m unittest discover -s rewrite/tests -p "test_*.py" -v
+```
+
+重建结果不保证与已提交 EXE 逐字节一致；应使用 manifest 校验和夹具测试验证。
+
+### 运行期证据
+
+- `textprobe-tp2.jsonl`：写入 `.text` RVA `0x22cf69` 后约 4.7 秒以 code 1 退出。
+- `hook-probe3.jsonl`：捕获 `ExitProcess(1)`、CRT 返回链和 RVA `0x38040c` 的陈旧返回地址。
+- `decap1.jsonl`：`.text` 探针与处理器入口 `ret` 的组合实验以 `0xC0000005` 结束；不能单独归因于 `ret`。
+- `datadprobe1.jsonl`：IAT 区与 `.data` 闩探针在关闭实验前存活约 238 秒。
+- `fbverify4.jsonl`：九个重定向、DLL Hook 写入、关闭闩和主窗过滤器全部安装；`--stop` 后记录 `child_exit code 0`，退出前容忍了一条 policy-watch 错误。
+
+较早的 `fbverify` 运行保留了退出竞态及修复过程，并非每次都是干净验收。现场剪贴板、服务和注册表检查另有记录，不能假定每个 JSONL 都包含这些事件。
+
+### 91 项覆盖
+
+当前分类为：
+
+- **52 项已灭**，包括绕开守卫网络；
+- **19 项半灭**，检测或枚举仍在，但执法被吸收；
+- **8 项不动或不适用**；
+- **12 项开放**。
+
+该矩阵是设计与可达性分类，不是 91 次独立自动测试。开放项包括浏览器导航管控、Monitor 摄像、覆盖窗、任务栏行为和前台焦点强制。逐项依据见 [覆盖报告](rewrite/FULLBYPASS-REPORT.md)。
 
 ## 使用
 
-1. 安装原版 LockDown Browser **2.1.6.03 x64**（从你所在学校的下载渠道）。其他版本（如 2.1.3.08 x86）会被有意拒绝。
-2. 运行 `VerifyVersion.exe`（只读校验）——应输出 `verified=true`。
-3. 右键**以管理员身份运行** `LockDownBrowser.NoProcessGate.exe`。它会拉起真正的浏览器并驻留维护两处机制；浏览器参数（如 `rldb:...` 链接）原样转发。
-4. 可选：`Register-Protocol.ps1` 把 `rldb:` 链接交给本启动器（支持 `-WhatIf` / `-Restore`）。
-
-日志：`%LOCALAPPDATA%\ProcessPolicyRewrite\logs`（仅记录启动器事件，不记录 URL 或浏览器参数）。
-
-## 构建与测试
+在管理员 PowerShell 中：
 
 ```powershell
-python build.py                                    # 使用系统自带 .NET Framework x64 编译器
-python -m unittest discover -s tests -p "test_*.py" # 17/17 通过
+# 只读校验目标
+.\rewrite\dist\VerifyVersion.exe
+
+# 启动 FullBypass，并保持启动器运行
+.\rewrite\dist\LockDownBrowser.FullBypass.exe --log .\fullbypass.jsonl
+
+# 请求浏览器关闭
+.\rewrite\dist\LockDownBrowser.FullBypass.exe --stop
 ```
 
-构建辅助需要 `pefile`。源码：[rewrite/src](rewrite/src)。
+日志不记录浏览器 URL 或转发参数。退出密码只保存长度和 SHA-256 指纹。`--stop` 只发起关闭请求，最终退出码由常驻启动器的 `child_exit` 事件记录。
 
-## 范围与非目标
+## 研究资料
 
-- 本项目解决的是**让无害后台软件与 LockDown Browser 共存**（护眼、输入、壁纸工具……）。它**不**移除或绕过任何考试完整性控制：反切换看门狗、代码完整性自检、安全事件上报、考试锁屏边界全部原样保留、照常工作。
-- 仅支持 2.1.6.03 x64（精确 SHA-256）；版本门卫是特性不是缺陷。
-- 与 Respondus 无隶属、无合作、无背书。仅供互操作与教育用途；使用请遵守你所在机构的规定。
+- [FullBypass 覆盖报告](rewrite/FULLBYPASS-REPORT.md)
+- [最终状态与复跑记录](rewrite/RESUME-STATUS-2026-11-26.md)
+- [守卫网络分析](research/guard-network.md)
+- [静态分析概览](research/static-analysis.md)
+- [Hook DLL 中和分析](research/dll-hook-neutralization.md)
+- [EXE 补丁位点测绘](research/text-patch-map.md)
+- [精选运行期 trace](research/evidence/)
 
 ## 仓库结构
 
-```
+```text
 rewrite/
-  dist/        启动器 + 校验器 + 计划 + 协议注册脚本
-  src/         C# 源码（ProcessPolicyLauncher.cs、PolicyData.cs 等）
-  plans/       版本锁定的字节指纹
-  tests/       集成与发现测试（自建无害夹具）
-  lab/         QEMU 实验室工具链、guest 脚本与全部实验证据
-  README.md     技术深潜文档（中文）
+  dist/                启动器、校验器、计划和协议辅助脚本
+  src/                 C# 实现
+  plans/               版本锁定指纹
+  tests/               无害夹具与发现测试
+  lab/                 历史实验工具和凭证
+  FULLBYPASS-REPORT.md 91 项覆盖矩阵
+  RESUME-STATUS-*.md   分日期实现与实验记录
+research/
+  evidence/            脱敏后的精选 trace
+  *.md                 逆向分析笔记
 ```
 
-## 许可
-
-MIT——见 [LICENSE](LICENSE)。本仓库不含任何 Respondus 二进制或派生转储；用户需从自己学校获取原版安装包。
+原版安装包、厂商载荷转储、虚拟机镜像、凭证和生成的实验截图不属于本次发布内容。

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "source_files": [
+    "rewrite/lab/probe-reg-fb1.json",
+    "rewrite/lab/probe-reg-fb2.json",
+    "rewrite/lab/probe-reg-fb3.json"
+  ],
+  "snapshots": 3,
+  "policy_observations": {
+    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System\\DisableTaskMgr": 0,
+    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\NoClose": 0,
+    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\NoLogOff": 0,
+    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\NoChangeStartMenu": 0,
+    "other_listed_policy_values": "absent in all three snapshots"
+  },
+  "wuauserv": {
+    "start_type": "AUTO_START",
+    "running_state_queried": false
+  },
+  "limitations": [
+    "The snapshots do not establish before/after registry drift.",
+    "The service query uses configuration output and does not establish whether wuauserv was running.",
+    "Clipboard survival is not represented in these snapshots."
+  ]
+}
