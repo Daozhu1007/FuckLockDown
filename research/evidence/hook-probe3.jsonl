@@ -1,0 +1,11 @@
+{"sequence": 1, "elapsed_ms": 0, "eventType": "preflight", "data": {"sha256": "635ea16e065539f2169121c8666be4095d7c7ab1eeeaad5e21ba73a84aab0582", "patchCount": 15, "neutreCount": 0, "status": "version-pinned process policy rewrite; heap rule-table activation", "checkOnly": false}}
+{"sequence": 2, "elapsed_ms": 28, "eventType": "child_created_suspended", "data": {"pid": "[redacted]"}}
+{"sequence": 3, "elapsed_ms": 29, "eventType": "child_initializing", "data": {"pid": "[redacted]", "activation": "policy-data"}}
+{"sequence": 4, "elapsed_ms": 98, "eventType": "exit_hook_stub_ready", "data": {"stub": "[redacted]", "buffer": "0x20800"}}
+{"sequence": 5, "elapsed_ms": 102, "eventType": "exit_hooks_planted", "data": {}}
+{"sequence": 6, "elapsed_ms": 1256, "eventType": "policy_data_verified", "data": {"rules": 1166, "strings": 2830, "state": "[redacted]", "table": "[redacted]", "executableMemoryChanged": false}}
+{"sequence": 7, "elapsed_ms": 1258, "eventType": "text_trial_written", "data": {"rva": "0x22cf69", "before": "e8 42 8d ff ff", "after": "b8 01 00 00 00"}}
+{"sequence": 8, "elapsed_ms": 1259, "eventType": "policy_activated", "data": {"pid": "[redacted]", "rules": 1166}}
+{"sequence": 9, "elapsed_ms": 3484, "eventType": "exit_hook_hit", "data": {"hits": 1, "exitCode": 1, "secondArg": 0, "api": 1, "returnAddress": "0x140a89b30", "rsp": "[redacted]", "inImage": true, "rva": "0xa89b30"}}
+{"sequence": 10, "elapsed_ms": 18736, "eventType": "exit_hook_terminated_child", "data": {"stopped": true, "hits": 1}}
+{"sequence": 11, "elapsed_ms": 18803, "eventType": "child_exit", "data": {"pid": "[redacted]", "code": 3758096390}}

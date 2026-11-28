@@ -1,0 +1,9 @@
+{"sequence": 1, "elapsed_ms": 0, "eventType": "preflight", "data": {"sha256": "635ea16e065539f2169121c8666be4095d7c7ab1eeeaad5e21ba73a84aab0582", "patchCount": 15, "neutreCount": 0, "status": "version-pinned process policy rewrite; heap rule-table activation", "checkOnly": false}}
+{"sequence": 2, "elapsed_ms": 26, "eventType": "child_created_suspended", "data": {"pid": "[redacted]"}}
+{"sequence": 3, "elapsed_ms": 27, "eventType": "child_initializing", "data": {"pid": "[redacted]", "activation": "policy-data"}}
+{"sequence": 4, "elapsed_ms": 96, "eventType": "exit_hook_stub_ready", "data": {"stub": "[redacted]", "buffer": "0x20800"}}
+{"sequence": 5, "elapsed_ms": 99, "eventType": "exit_hooks_planted", "data": {}}
+{"sequence": 6, "elapsed_ms": 1229, "eventType": "policy_data_verified", "data": {"rules": 1166, "strings": 2830, "state": "[redacted]", "table": "[redacted]", "executableMemoryChanged": false}}
+{"sequence": 7, "elapsed_ms": 1230, "eventType": "policy_activated", "data": {"pid": "[redacted]", "rules": 1166}}
+{"sequence": 8, "elapsed_ms": 173010, "eventType": "failed_child_cleanup", "data": {"pid": "[redacted]", "stopped": false, "wait": 0, "error": 5}}
+{"sequence": 9, "elapsed_ms": 173012, "eventType": "error", "data": {"message": "InvalidOperationException: Cannot pause browser for policy activation (NTSTATUS 0xc000010a)"}}

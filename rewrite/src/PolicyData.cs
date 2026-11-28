@@ -72,6 +72,151 @@ namespace ProcessPolicyRewrite
             return true;
         }
 
+        // Lab-only .text probe, applied inside the activation suspend window.
+        // The write follows the same discipline as the launcher's code patches:
+        // verify remote bytes, flip the page writable, write, verify readback,
+        // restore protection, flush the instruction cache.
+        static void ApplyTrial(IntPtr process, long imageBase, TextTrial trial, TraceLog log)
+        {
+            long address = imageBase + trial.Rva;
+            byte[] before = Program.Read(process, address, trial.Bytes.Length);
+            if (trial.Expected.Length > 0)
+                PeImage.Require(EqualBytes(before, trial.Expected),
+                    "Text trial RVA does not hold the expected original bytes");
+            uint previous;
+            if (!Native.VirtualProtectEx(process, new IntPtr(address), new UIntPtr((uint)trial.Bytes.Length), 0x40, out previous))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot make text-trial page writable");
+            try
+            {
+                UIntPtr written;
+                if (!Native.WriteProcessMemory(process, new IntPtr(address), trial.Bytes, new UIntPtr((uint)trial.Bytes.Length), out written))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "WriteProcessMemory failed for text trial");
+                PeImage.Require(written.ToUInt64() == (ulong)trial.Bytes.Length, "Partial text-trial write");
+                PeImage.Require(EqualBytes(Program.Read(process, address, trial.Bytes.Length), trial.Bytes),
+                    "Text-trial readback mismatch");
+            }
+            finally
+            {
+                uint ignored;
+                if (!Native.VirtualProtectEx(process, new IntPtr(address), new UIntPtr((uint)trial.Bytes.Length), previous, out ignored))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot restore text-trial page protection");
+            }
+            if (!Native.FlushInstructionCache(process, new IntPtr(address), new UIntPtr((uint)trial.Bytes.Length)))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "FlushInstructionCache failed for text trial");
+            log.Event("text_trial_written", new {
+                rva = "0x" + trial.Rva.ToString("x"),
+                before = HexDump(before), after = HexDump(trial.Bytes) });
+        }
+
+        // Lab-only: walk every committed readable region of the child and report
+        // every occurrence of the needle strings. The live .rdata copy is expected;
+        // any second copy is the region self-check's pristine mirror.
+        static void MirrorHunt(IntPtr process, long imageBase, TextTrial trial, TraceLog log)
+        {
+            List<byte[]> needles = new List<byte[]>();
+            List<string> names = new List<string>();
+            foreach (string name in trial.MirrorHuntNeedles)
+            {
+                needles.Add(Encoding.ASCII.GetBytes(name));
+                names.Add(name);
+            }
+            // Auto needle: the untouched 16-byte window around the process-close
+            // call site (RVA 0x22cf60), to locate any mirrored copy of that .text
+            // region as well.
+            try
+            {
+                needles.Add(Program.Read(process, imageBase + 0x22cf60, 16));
+                names.Add("text-window@0x22cf60");
+            }
+            catch (Win32Exception) { }
+            int hits = 0;
+            long address = 0x10000;
+            const long maximum = 0x7FFFFFFFFFFFL;
+            while (address < maximum)
+            {
+                Native.MemoryBasicInformation info;
+                if (Native.VirtualQueryEx(process, new IntPtr(address), out info,
+                        (UIntPtr)Marshal.SizeOf(typeof(Native.MemoryBasicInformation))) == IntPtr.Zero)
+                    break;
+                long size = info.RegionSize.ToInt64();
+                if (size <= 0) break;
+                long next = address + size;
+                bool readable = info.State == 0x1000 && (info.Protect & 0x100) == 0 &&
+                                (info.Protect & 0xff) != 0x01 && (info.Protect & 0xff) != 0x00;
+                if (readable && size <= 0x10000000)
+                {
+                    const long chunkSize = 0x800000;
+                    const int overlap = 64;
+                    for (long offset = 0; offset < size; offset += chunkSize)
+                    {
+                        long take = Math.Min(chunkSize + overlap, size - offset);
+                        if (take < 16) break;
+                        byte[] buffer;
+                        try { buffer = Program.Read(process, address + offset, (int)take); }
+                        catch (Win32Exception) { break; }
+                        for (int n = 0; n < needles.Count; ++n)
+                        {
+                            byte[] needle = needles[n];
+                            if (needle.Length < 4) continue;
+                            for (int i = 0; i <= buffer.Length - needle.Length; ++i)
+                            {
+                                if (buffer[i] != needle[0]) continue;
+                                bool match = true;
+                                for (int j = 1; j < needle.Length; ++j)
+                                {
+                                    if (buffer[i + j] != needle[j]) { match = false; break; }
+                                }
+                                if (!match) continue;
+                                ++hits;
+                                long at = address + offset + i;
+                                log.Event("mirror_hunt_hit", new {
+                                    needle = names[n], address = "0x" + at.ToString("x"),
+                                    regionBase = "0x" + address.ToString("x"), regionSize = "0x" + size.ToString("x"),
+                                    regionType = info.Type, protect = "0x" + info.Protect.ToString("x"),
+                                    inImage = at >= imageBase && at < imageBase + 0x5645000L });
+                            }
+                        }
+                    }
+                }
+                address = next;
+            }
+            log.Event("mirror_hunt_done", new { hits = hits, needles = names.Count });
+        }
+
+        static bool EqualBytes(byte[] first, byte[] second)
+        {
+            if (first.Length != second.Length) return false;
+            for (int i = 0; i < first.Length; ++i) if (first[i] != second[i]) return false;
+            return true;
+        }
+
+        static void WriteRaw(IntPtr process, long address, byte[] bytes)
+        {
+            uint previous;
+            if (!Native.VirtualProtectEx(process, new IntPtr(address), new UIntPtr((uint)bytes.Length), 0x40, out previous))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot flip data page");
+            try
+            {
+                UIntPtr written;
+                if (!Native.WriteProcessMemory(process, new IntPtr(address), bytes, new UIntPtr((uint)bytes.Length), out written))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot write data probe");
+                PeImage.Require(written.ToUInt64() == (ulong)bytes.Length, "Partial data-probe write");
+                PeImage.Require(EqualBytes(Program.Read(process, address, bytes.Length), bytes), "Data-probe readback mismatch");
+            }
+            finally
+            {
+                uint ignored;
+                Native.VirtualProtectEx(process, new IntPtr(address), new UIntPtr((uint)bytes.Length), previous, out ignored);
+            }
+        }
+
+        static string HexDump(byte[] bytes)
+        {
+            StringBuilder text = new StringBuilder();
+            foreach (byte value in bytes) { if (text.Length > 0) text.Append(' '); text.Append(value.ToString("x2")); }
+            return text.ToString();
+        }
+
         static int ClearMatches(IntPtr process, long imageBase, TraceLog log)
         {
             long state, table;
@@ -117,16 +262,45 @@ namespace ProcessPolicyRewrite
         // pendingNeutres is the lab-only "activation" timing of the image-data
         // neutralizer: the strings are corrupted in the same suspend window as
         // the first successful table clear instead of before the first resume.
-        internal static void Activate(IntPtr process, long imageBase, TraceLog log, List<DataNeutre> pendingNeutres)
+        // trial is the lab-only .text probe with the same timing discipline.
+        internal static void Activate(IntPtr process, long imageBase, uint pid, TraceLog log, List<DataNeutre> pendingNeutres)
+        {
+            Activate(process, imageBase, pid, log, pendingNeutres, null);
+        }
+
+        internal static void Activate(IntPtr process, long imageBase, uint pid, TraceLog log,
+                                      List<DataNeutre> pendingNeutres, TextTrial trial)
         {
             Stopwatch elapsed = Stopwatch.StartNew();
             bool active = false;
             string previousFailure = null;
             long knownState = 0;
+            int activationTick = 0;
+            bool trialPending = trial != null;
+            bool handlerDone = false;
+            bool idataDone = false;
+            bool latchDone = false;
             while (Native.WaitForSingleObject(process, active ? 250U : 5U) == 0x102)
             {
                 try
                 {
+#if NPG_TEST_HOOKS
+                    if (trial != null && trial.TrapPump)
+                        Program.ExitTrapPump.PollOnce(process, imageBase, log);
+                    if (trial != null && trial.ExitHook)
+                    {
+                        try
+                        {
+                            if (Program.ExitHookPump.TryPlant(process, log))
+                                Program.ExitHookPump.Poll(process, imageBase, log);
+                        }
+                        catch (Exception hookError)
+                        {
+                            log.Event("exit_hook_failed", new { message = hookError.GetType().Name + ": " + hookError.Message });
+                            trial.ExitHook = false;
+                        }
+                    }
+#endif
                     long state, table;
                     int count;
                     if (Observe(process, imageBase, out state, out table, out count))
@@ -142,37 +316,155 @@ namespace ProcessPolicyRewrite
                                 ImageDataNeutralizer.Apply(process, imageBase, pendingNeutres, log);
                                 pendingNeutres = null;
                             }
+                            if (trialPending && trial.DelayMilliseconds == 0 && trial.MirrorHuntNeedles == null
+                                && trial.Bytes != null)
+                            {
+                                ApplyTrial(process, imageBase, trial, log);
+                                trialPending = false;
+                            }
+                            if (trial != null && trial.HandlerRet && !handlerDone)
+                            {
+                                // Lab-only experiment: replace the shared
+                                // corruption handler entry. Callers may treat it
+                                // as non-returning, so this is not a production fix.
+                                byte[] expected = new byte[] { 0x48, 0x81, 0xec, 0xb8, 0x01, 0x00, 0x00 };
+                                long address = imageBase + 0x380340;
+                                PeImage.Require(EqualBytes(Program.Read(process, address, expected.Length), expected),
+                                    "Corruption handler bytes do not match the pinned build");
+                                uint previous;
+                                if (!Native.VirtualProtectEx(process, new IntPtr(address), new UIntPtr(1), 0x40, out previous))
+                                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot flip handler page");
+                                try
+                                {
+                                    UIntPtr written;
+                                    if (!Native.WriteProcessMemory(process, new IntPtr(address), new byte[] { 0xc3 }, new UIntPtr(1), out written))
+                                        throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot write handler ret");
+                                }
+                                finally
+                                {
+                                    uint ignored;
+                                    Native.VirtualProtectEx(process, new IntPtr(address), new UIntPtr(1), previous, out ignored);
+                                }
+                                if (!Native.FlushInstructionCache(process, new IntPtr(address), new UIntPtr(1)))
+                                    throw new Win32Exception(Marshal.GetLastWin32Error(), "FlushInstructionCache failed for handler ret");
+                                handlerDone = true;
+                                log.Event("corruption_handler_neutered", new { rva = "0x380340", wrote = "c3" });
+                            }
+                            if (trial != null && trial.IdataProbe && !idataDone)
+                            {
+                                // Identical-value rewrite of the kernel32!Sleep
+                                // IAT slot (which lives in .rdata): a pure
+                                // tamper test of the import-table area with
+                                // zero behavioural change.
+                                long address = imageBase + 0xb1a6f8;
+                                byte[] slot = Program.Read(process, address, 8);
+                                WriteRaw(process, address, slot);
+                                idataDone = true;
+                                log.Event("idata_probe_written", new {
+                                    rva = "0xb1a6f8", value = "0x" + BitConverter.ToInt64(slot, 0).ToString("x") });
+                            }
+                            if (trial != null && trial.LatchMagic && !latchDone)
+                            {
+                                // The WM_CLOSE gate latch in the .data zero-init
+                                // tail: with the browser's own magic value in
+                                // place, WM_CLOSE is no longer swallowed.
+                                long address = imageBase + 0xcff1b8;
+                                WriteRaw(process, address, BitConverter.GetBytes(0x67932));
+                                latchDone = true;
+                                log.Event("close_latch_written", new { rva = "0xcff1b8", value = "0x67932" });
+                            }
                         }
                         finally { BrowserReadiness.Resume(process); }
                         if (cleared >= 0 && !active)
                         {
                             active = true;
-                            log.Event("policy_activated", new { pid = 0, rules = count });
+                            activationTick = Environment.TickCount;
+#if NPG_FULL
+                            // Full-bypass build: the unguarded-surface
+                            // neutralization set goes in right after the rule
+                            // table is emptied.
+                            try
+                            {
+                                Neutralization.ApplyAll(process, imageBase, pid, log);
+                            }
+                            catch (Exception neutralizeError)
+                            {
+                                log.Event("neutralization_failed", new {
+                                    message = neutralizeError.GetType().Name + ": " + neutralizeError.Message });
+                            }
+#endif
+                            log.Event("policy_activated", new { pid = pid, rules = count });
                         }
                     }
                     if (active && knownState >= 0x10000)
                     {
                         // Gate-keeper: the session arms the periodic process
                         // sweep exactly once; clear it the moment it appears.
-                        int armed = BitConverter.ToInt32(Program.Read(process, knownState + 0xf388, 4), 0);
-                        if (armed != 0)
+                        // The child may be exiting underneath us (the released
+                        // close path or its own shutdown): a failed suspend or
+                        // read here must not unwind the supervision loop.
+                        try
+                        {
+                            int armed = BitConverter.ToInt32(Program.Read(process, knownState + 0xf388, 4), 0);
+                            if (armed != 0)
+                            {
+                                BrowserReadiness.Suspend(process);
+                                try
+                                {
+                                    UIntPtr written;
+                                    if (!Native.WriteProcessMemory(process, new IntPtr(knownState + 0xf388),
+                                            new byte[] { 0, 0, 0, 0 }, new UIntPtr(4), out written))
+                                        throw new Win32Exception(Marshal.GetLastWin32Error());
+                                    Native.WriteProcessMemory(process, new IntPtr(knownState + 0xf390),
+                                        new byte[] { 0, 0, 0, 0 }, new UIntPtr(4), out written);
+                                }
+                                finally { BrowserReadiness.Resume(process); }
+                                log.Event("periodic_scan_gate_cleared", new {
+                                    armed = armed,
+                                    state = "0x" + knownState.ToString("x") });
+                            }
+                        }
+                        catch (Exception gateError)
+                        {
+                            if (previousFailure != gateError.Message)
+                            {
+                                previousFailure = gateError.Message;
+                                log.Event("policy_data_watch", new { message = gateError.Message });
+                            }
+                        }
+                    }
+#if NPG_FULL
+                        // Keep the DestroyWindow filter, the detection-flag
+                        // matrix and the exit-pass fingerprint recorder in step
+                        // with the original's own supervision cadence.
+                        try
+                        {
+                            Neutralization.Tick(process, imageBase, pid, log);
+                        }
+                        catch (Win32Exception) { }
+#endif
+                        if (trialPending && trial.MirrorHuntNeedles == null && trial.Bytes != null
+                            && trial.DelayMilliseconds > 0 &&
+                            unchecked(Environment.TickCount - activationTick) >= trial.DelayMilliseconds)
                         {
                             BrowserReadiness.Suspend(process);
                             try
                             {
-                                UIntPtr written;
-                                if (!Native.WriteProcessMemory(process, new IntPtr(knownState + 0xf388),
-                                        new byte[] { 0, 0, 0, 0 }, new UIntPtr(4), out written))
-                                    throw new Win32Exception(Marshal.GetLastWin32Error());
-                                Native.WriteProcessMemory(process, new IntPtr(knownState + 0xf390),
-                                    new byte[] { 0, 0, 0, 0 }, new UIntPtr(4), out written);
+                                ApplyTrial(process, imageBase, trial, log);
+                                trialPending = false;
                             }
                             finally { BrowserReadiness.Resume(process); }
-                            log.Event("periodic_scan_gate_cleared", new {
-                                armed = armed,
-                                state = "0x" + knownState.ToString("x") });
                         }
-                    }
+                        if (trialPending && trial.MirrorHuntNeedles != null && knownState >= 0x10000 &&
+                            unchecked(Environment.TickCount - activationTick) >= trial.DelayMilliseconds)
+                        {
+                            // Lab-only: hunt for the pristine mirror the region self-check
+                            // must keep somewhere, then end this diagnostic run.
+                            MirrorHunt(process, imageBase, trial, log);
+                            trialPending = false;
+                            bool stopped = Native.TerminateProcess(process, 0xE0000003);
+                            log.Event("mirror_hunt_terminated_child", new { stopped = stopped });
+                        }
                 }
                 catch (Win32Exception error)
                 {
@@ -204,6 +496,26 @@ namespace ProcessPolicyRewrite
                     {
                         previousFailure = error.Message;
                         log.Event("policy_wait", new { message = error.Message });
+                    }
+                }
+                catch (Exception error)
+                {
+                    // The child may be exiting underneath the supervision loop
+                    // (released close, its own shutdown): a failed suspend or
+                    // read must not unwind the launcher - log once and let the
+                    // next wait tick observe the exit cleanly.
+                    if (active)
+                    {
+                        if (previousFailure != error.Message)
+                        {
+                            previousFailure = error.Message;
+                            log.Event("policy_data_watch", new { message = error.GetType().Name + ": " + error.Message });
+                        }
+                    }
+                    else if (previousFailure != error.Message)
+                    {
+                        previousFailure = error.Message;
+                        log.Event("policy_wait", new { message = error.GetType().Name + ": " + error.Message });
                     }
                 }
                 if (!active && elapsed.ElapsedMilliseconds > InitialTimeoutMilliseconds)

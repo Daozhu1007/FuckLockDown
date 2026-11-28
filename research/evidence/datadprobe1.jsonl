@@ -1,0 +1,15 @@
+{"sequence": 1, "elapsed_ms": 0, "eventType": "preflight", "data": {"sha256": "635ea16e065539f2169121c8666be4095d7c7ab1eeeaad5e21ba73a84aab0582", "patchCount": 15, "neutreCount": 0, "status": "version-pinned process policy rewrite; heap rule-table activation", "checkOnly": false}}
+{"sequence": 2, "elapsed_ms": 31, "eventType": "child_created_suspended", "data": {"pid": "[redacted]"}}
+{"sequence": 3, "elapsed_ms": 33, "eventType": "child_initializing", "data": {"pid": "[redacted]", "activation": "policy-data"}}
+{"sequence": 4, "elapsed_ms": 109, "eventType": "exit_hook_stub_ready", "data": {"stub": "[redacted]", "buffer": "0x190800"}}
+{"sequence": 5, "elapsed_ms": 111, "eventType": "exit_hooks_planted", "data": {}}
+{"sequence": 6, "elapsed_ms": 1224, "eventType": "policy_data_verified", "data": {"rules": 1166, "strings": 2830, "state": "[redacted]", "table": "[redacted]", "executableMemoryChanged": false}}
+{"sequence": 7, "elapsed_ms": 1225, "eventType": "idata_probe_written", "data": {"rva": "0xb1a6f8", "value": "0x7ffa4bd90e50"}}
+{"sequence": 8, "elapsed_ms": 1225, "eventType": "close_latch_written", "data": {"rva": "0xcff1b8", "value": "0x67932"}}
+{"sequence": 9, "elapsed_ms": 1226, "eventType": "policy_activated", "data": {"pid": "[redacted]", "rules": 1166}}
+{"sequence": 10, "elapsed_ms": 240045, "eventType": "close_latch_written", "data": {"rva": "0xcff1b8"}}
+{"sequence": 11, "elapsed_ms": 240048, "eventType": "close_after_posted", "data": {"window": "[redacted]"}}
+{"sequence": 12, "elapsed_ms": 240291, "eventType": "exit_hook_hit", "data": {"hits": 1, "exitCode": 4968, "secondArg": 0, "api": 2, "returnAddress": "0x7ff9157487ea", "rsp": "[redacted]", "inImage": false, "rva": ""}}
+{"sequence": 13, "elapsed_ms": 241914, "eventType": "failed_child_cleanup", "data": {"pid": "[redacted]", "stopped": false, "wait": 0, "error": 5}}
+{"sequence": 14, "elapsed_ms": 241914, "eventType": "error", "data": {"message": "InvalidOperationException: Cannot resume browser after policy activation (NTSTATUS 0xc000010a)"}}
+{"sequence": 15, "elapsed_ms": 270789, "eventType": "close_after_fallback_terminate", "data": {"stopped": false}}

@@ -1,0 +1,20 @@
+{"sequence": 1, "elapsed_ms": 0, "eventType": "preflight", "data": {"sha256": "635ea16e065539f2169121c8666be4095d7c7ab1eeeaad5e21ba73a84aab0582", "patchCount": 15, "neutreCount": 0, "status": "version-pinned process policy rewrite; heap rule-table activation", "checkOnly": false}}
+{"sequence": 2, "elapsed_ms": 31, "eventType": "child_created_suspended", "data": {"pid": "[redacted]"}}
+{"sequence": 3, "elapsed_ms": 32, "eventType": "child_initializing", "data": {"pid": "[redacted]", "activation": "policy-data"}}
+{"sequence": 4, "elapsed_ms": 1320, "eventType": "policy_data_verified", "data": {"rules": 1166, "strings": 2830, "state": "[redacted]", "table": "[redacted]", "executableMemoryChanged": false}}
+{"sequence": 5, "elapsed_ms": 1327, "eventType": "neutralized_redirect", "data": {"api": "TerminateProcess", "slotRva": "0xb1a2c0", "stub": "[redacted]", "original": "[redacted]"}}
+{"sequence": 6, "elapsed_ms": 1327, "eventType": "neutralized_redirect", "data": {"api": "SetWindowDisplayAffinity", "slotRva": "0xb1ad38", "stub": "[redacted]", "original": "[redacted]"}}
+{"sequence": 7, "elapsed_ms": 1327, "eventType": "neutralized_redirect", "data": {"api": "GetWindowDisplayAffinity", "slotRva": "0xb1ad40", "stub": "[redacted]", "original": "[redacted]"}}
+{"sequence": 8, "elapsed_ms": 1328, "eventType": "neutralized_redirect", "data": {"api": "EmptyClipboard", "slotRva": "0xb1adf8", "stub": "[redacted]", "original": "[redacted]"}}
+{"sequence": 9, "elapsed_ms": 1328, "eventType": "neutralized_redirect", "data": {"api": "AddClipboardFormatListener", "slotRva": "0xb1adf0", "stub": "[redacted]", "original": "[redacted]"}}
+{"sequence": 10, "elapsed_ms": 1328, "eventType": "neutralized_redirect", "data": {"api": "RegisterRawInputDevices", "slotRva": "0xb1ad00", "stub": "[redacted]", "original": "[redacted]"}}
+{"sequence": 11, "elapsed_ms": 1329, "eventType": "neutralized_redirect", "data": {"api": "ControlService", "slotRva": "0xb1a0a8", "stub": "[redacted]", "original": "[redacted]"}}
+{"sequence": 12, "elapsed_ms": 1329, "eventType": "neutralized_redirect", "data": {"api": "ChangeServiceConfigW", "slotRva": "0xb1a0b8", "stub": "[redacted]", "original": "[redacted]"}}
+{"sequence": 13, "elapsed_ms": 1329, "eventType": "neutralized_redirect", "data": {"api": "RegSetValueExA", "slotRva": "0xb1a0c0", "stub": "[redacted]", "original": "[redacted]"}}
+{"sequence": 14, "elapsed_ms": 1329, "eventType": "neutralized_hooks", "data": {"dll": "[redacted]", "slot": "0xf260", "gadget": "0x29cd"}}
+{"sequence": 15, "elapsed_ms": 1329, "eventType": "close_latch_written", "data": {"rva": "0xcff1b8", "value": "0x67932"}}
+{"sequence": 16, "elapsed_ms": 1329, "eventType": "policy_activated", "data": {"pid": "[redacted]", "rules": 1166}}
+{"sequence": 17, "elapsed_ms": 4370, "eventType": "neutralized_destroy_filter", "data": {"mainHwnd": "[redacted]", "stub": "[redacted]"}}
+{"sequence": 18, "elapsed_ms": 273563, "eventType": "released_and_closed", "data": {"mainHwnd": "[redacted]"}}
+{"sequence": 19, "elapsed_ms": 275397, "eventType": "failed_child_cleanup", "data": {"pid": "[redacted]", "stopped": false, "wait": 0, "error": 5}}
+{"sequence": 20, "elapsed_ms": 275398, "eventType": "error", "data": {"message": "InvalidOperationException: Cannot pause browser for policy activation (NTSTATUS 0xc000010a)"}}

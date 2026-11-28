@@ -1,0 +1,285 @@
+{
+  "schema": 1,
+  "records": [
+    {
+      "file": "fbverify1.jsonl",
+      "source_sha256": "06cd5461cb6d0511cb050ee248d9ad0ea8b247d651f36f784fa15ee569d26bb8",
+      "published_sha256": "77f2da344e1858d6105712efb901b575bc7f80a068cd6e4b5a24daaae436d10b",
+      "source_events": 20,
+      "published_events": 20,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    },
+    {
+      "file": "fbverify2.jsonl",
+      "source_sha256": "ef80af9cf09668e35f41b1eb55de3873ca01011a0f4f0c06eb88f3e2786f15c8",
+      "published_sha256": "c0ad98d675de1ff853f1ebfdd465599e5667f1ccbc9129e3540e540b83a29c6e",
+      "source_events": 17,
+      "published_events": 17,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    },
+    {
+      "file": "fbverify3.jsonl",
+      "source_sha256": "ecf08014f26a944556d3a837f9ebcb9da3131000c1fcb2f7ee9048a9f24ee8b9",
+      "published_sha256": "f764d6495c1414a518a98852a7548f9fcf4b12beffa27a87d197097817663e20",
+      "source_events": 20,
+      "published_events": 20,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    },
+    {
+      "file": "fbverify4.jsonl",
+      "source_sha256": "a4c9d918dd93661154a7c5b03448f968d47b352d752bed83e8ac724cf46544d4",
+      "published_sha256": "f1b6ba168181c91944e6af516898b38288b81909afd11eda7d1c9047cb34bad0",
+      "source_events": 20,
+      "published_events": 20,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    },
+    {
+      "file": "textprobe-tp2.jsonl",
+      "source_sha256": "be55a153d73fbb483021a8ee97734204d6576df7ae98b0a31fe770b6a063e8b9",
+      "published_sha256": "0fd87e3a174cfafbc969953b88841b7f3d7828523fa7e6832e707ace0e9b36bc",
+      "source_events": 7,
+      "published_events": 7,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    },
+    {
+      "file": "hook-probe3.jsonl",
+      "source_sha256": "039d0bd943d47ac7793479774816238b48422f8e5821223272de1383b367a642",
+      "published_sha256": "6cd482f57ac33a787ad06248a91bcf85f8df6f29bca9eb03b49206c39c28091a",
+      "source_events": 17,
+      "published_events": 11,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    },
+    {
+      "file": "decap1.jsonl",
+      "source_sha256": "b061807282caddd03a8a857c51a9814bbd5218092a66cc6bd7e89fb9520fbb61",
+      "published_sha256": "cfd8d4676cc4fc692bd3fc022205d2fa694631206a380cdfdefcfdf1c9c3d006",
+      "source_events": 15,
+      "published_events": 11,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    },
+    {
+      "file": "datadprobe1.jsonl",
+      "source_sha256": "e6c33607606d51d1dfef9bf38bf745b4320df05f19ab1f01ca64d1390fc524f3",
+      "published_sha256": "23e1fac03d393a2a636f0bd316b1eff42517ed32300a706423e8ae5e7ddc29f2",
+      "source_events": 21,
+      "published_events": 15,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    },
+    {
+      "file": "hook-ctrl2.jsonl",
+      "source_sha256": "8ce289afd83b22cfb0732e88677270928aff77b89a8935472a85bd50e11367b5",
+      "published_sha256": "889a43c1a06dc5a00148cf55e67ff7ed69c672586d2d826904be567a6e5f67b1",
+      "source_events": 13,
+      "published_events": 9,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    },
+    {
+      "file": "hunt1.jsonl",
+      "source_sha256": "210ac79f11e1b8e24a810e4c81f9a7560e37224b3abe58ff4f458fe28dd526e9",
+      "published_sha256": "20584c8cdc4d5a2eea8c9ec6bb19a583d991aa82c62f7b036a5766575f8b2d5d",
+      "source_events": 17,
+      "published_events": 17,
+      "redacted_fields": [
+        "address",
+        "dll",
+        "mainHwnd",
+        "original",
+        "pid",
+        "processId",
+        "regionBase",
+        "rsp",
+        "state",
+        "stub",
+        "table",
+        "tid",
+        "window"
+      ],
+      "dropped_event_types": [
+        "exit_hook_entry",
+        "exit_hook_stack",
+        "exit_hook_stack_wide"
+      ],
+      "time_normalization": "absolute timestamps replaced with elapsed milliseconds"
+    }
+  ]
+}

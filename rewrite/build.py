@@ -52,7 +52,8 @@ def validate_manifest(manifest):
             raise ValueError("Startup fixture diverges from the production compilation flag: " + flag)
 
 
-def compile_cs(sources, destination, resources=(), test_hooks=False, admin=False, check_only=False, console=False):
+def compile_cs(sources, destination, resources=(), test_hooks=False, admin=False, check_only=False, console=False,
+               full_bypass=False):
     if not isinstance(sources, (list, tuple)):
         sources = [sources]
     destination = Path(destination).resolve()
@@ -67,6 +68,8 @@ def compile_cs(sources, destination, resources=(), test_hooks=False, admin=False
     command.extend("/resource:" + str(path) + "," + name for path, name in resources)
     if test_hooks:
         command.append("/define:NPG_TEST_HOOKS")
+    if full_bypass:
+        command.append("/define:NPG_FULL")
     if check_only:
         command.append("/define:CHECK_ONLY")
     command.extend(str(source) for source in sources)
@@ -80,7 +83,7 @@ def compile_cs(sources, destination, resources=(), test_hooks=False, admin=False
     return {"sources": source_identities, "resources": resource_identities, "manifest": manifest_identity,
             "output": file_identity(destination), "command": command,
             "flags": {"architecture": "x64", "test_hooks": test_hooks, "admin": admin,
-                      "check_only": check_only, "console": console}}
+                      "check_only": check_only, "console": console, "full_bypass": full_bypass}}
 
 
 def build(output_root=None):
@@ -95,6 +98,7 @@ def build(output_root=None):
                         ROOT / "src/BrowserReadiness.cs", ROOT / "src/PolicyData.cs",
                         ROOT / "src/ImageDataNeutralizer.cs", ROOT / "src/Tracer.cs"]
     input_paths = [Path(__file__), *launcher_sources, ROOT / "tests/Fixture.cs", core_plan,
+                   ROOT / "src/Neutralization.cs",
                    ROOT / "plans/generate_data_neutres.py",
                    ROOT / "plans/browser-extension-closures.json", ROOT / "src/app.manifest",
                    ROOT / "src/browser.manifest", ROOT / "src/Register-Protocol.ps1"]
@@ -109,6 +113,12 @@ def build(output_root=None):
     plan.write_text(json.dumps(plan_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     compilations.append(compile_cs(launcher_sources, output / "LockDownBrowser.NoProcessGate.exe",
                                   [(plan, "PatchPlan.json")], admin=True))
+    # Full-bypass build: adds the unguarded-surface neutralization set (IAT
+    # redirects, hook-DLL kill, WM_CLOSE latch, detection-flag matrix) on top
+    # of the heap rule-table and periodic-gate mechanisms.
+    compilations.append(compile_cs(launcher_sources + [ROOT / "src/Neutralization.cs"],
+                                  output / "LockDownBrowser.FullBypass.exe",
+                                  [(plan, "PatchPlan.json")], admin=True, full_bypass=True))
     compilations.append(compile_cs(launcher_sources, output / "VerifyVersion.exe",
                                   [(plan, "PatchPlan.json")], check_only=True, console=True))
     # Experiment-only build: adds --patch-mode (immediate/none/deferred) for lab diagnostics.
